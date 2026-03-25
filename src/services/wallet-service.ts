@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import * as ledger from "@midnight-ntwrk/ledger-v7";
+import * as ledger from "@midnight-ntwrk/ledger-v8";
 import { DustWallet } from "@midnight-ntwrk/wallet-sdk-dust-wallet";
 import { WalletFacade } from "@midnight-ntwrk/wallet-sdk-facade";
 import { ShieldedWallet } from "@midnight-ntwrk/wallet-sdk-shielded";
@@ -39,7 +39,6 @@ class WalletService {
     const seed = Buffer.from(seedHex, "hex");
     const keys = deriveAllKeys(seed);
     seed.fill(0);
-
     const config = buildWalletConfiguration();
     const unshieldedKeystore = createKeystore(keys.unshieldedKey, config.networkId);
 

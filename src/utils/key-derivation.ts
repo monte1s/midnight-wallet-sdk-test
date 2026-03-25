@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import * as ledger from "@midnight-ntwrk/ledger-v7";
+import * as ledger from "@midnight-ntwrk/ledger-v8";
 import { HDWallet, Roles, type AccountKey, type Role } from "@midnight-ntwrk/wallet-sdk-hd";
 
 function deriveRoleKey(accountKey: AccountKey, role: Role, addressIndex = 0): Buffer {
