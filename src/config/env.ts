@@ -12,7 +12,8 @@ const envSchema = z.object({
   MIDNIGHT_PROVING_SERVER_URL: z.string().url(),
   MIDNIGHT_INDEXER_HTTP_URL: z.string().url(),
   MIDNIGHT_INDEXER_WS_URL: z.string().url(),
-  WALLET_SEED_HEX: z.string().regex(/^[0-9a-fA-F]+$/, "WALLET_SEED_HEX must be hex")
+  WALLET_SEED_HEX: z.string().regex(/^[0-9a-fA-F]+$/, "WALLET_SEED_HEX must be hex"),
+  SERVER_URL: z.string().url()
 });
 
 const parsed = envSchema.safeParse(process.env);

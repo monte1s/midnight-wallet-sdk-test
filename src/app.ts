@@ -3,6 +3,7 @@ import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
 import { walletRouter } from "./routes/wallet-routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import { env } from "./config/env.js";
 
 const swaggerOptions = {
   definition: {
@@ -14,8 +15,8 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: "http://localhost:3000",
-        description: "Development server",
+        url: env.SERVER_URL,
+        description: "Server URL",
       },
     ],
   },
