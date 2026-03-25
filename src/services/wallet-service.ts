@@ -79,10 +79,11 @@ class WalletService {
   async getAddresses() {
     this.assertReady();
     const state = await this.wallet!.waitForSyncedState();
+    const networkId = getNetworkId();
     return {
-      unshielded: state.unshielded.address,
-      shielded: state.shielded.address,
-      dust: state.dust.address
+      unshielded: MidnightBech32m.encode(networkId, state.unshielded.address).toString(),
+      shielded: MidnightBech32m.encode(networkId, state.shielded.address).toString(),
+      dust: MidnightBech32m.encode(networkId, state.dust.address).toString()
     };
   }
 
@@ -90,20 +91,11 @@ class WalletService {
     this.assertReady();
     const state = await this.wallet!.waitForSyncedState();
     const networkId = getNetworkId();
-    const parsedUnshielded = MidnightBech32m.parse(state.unshielded.address).decode(
-      UnshieldedAddress,
-      networkId
-    );
-    const parsedShielded = MidnightBech32m.parse(state.shielded.address).decode(
-      ShieldedAddress,
-      networkId
-    );
-    const parsedDust = MidnightBech32m.parse(state.dust.address).decode(DustAddress, networkId);
 
     return {
-      unshielded: MidnightBech32m.encode(networkId, parsedUnshielded).toString(),
-      shielded: MidnightBech32m.encode(networkId, parsedShielded).toString(),
-      dust: MidnightBech32m.encode(networkId, parsedDust).toString()
+      unshielded: MidnightBech32m.encode(networkId, state.unshielded.address).toString(),
+      shielded: MidnightBech32m.encode(networkId, state.shielded.address).toString(),
+      dust: MidnightBech32m.encode(networkId, state.dust.address).toString()
     };
   }
 
@@ -111,8 +103,8 @@ class WalletService {
     const parsed = MidnightBech32m.parse(bech32m);
     const networkId = getNetworkId();
     try {
-      const decoded = parsed.decode(UnshieldedAddress, networkId);
-      return { type: "unshielded", bytesHex: Buffer.from(decoded.rawAddress).toString("hex") };
+      const decoded = parsed.decode(UnshieldedAddress, networkId) as unknown as { data: Uint8Array };
+      return { type: "unshielded", bytesHex: Buffer.from(decoded.data).toString("hex") };
     } catch {
       // fall through
     }
@@ -120,27 +112,70 @@ class WalletService {
       const decoded = parsed.decode(ShieldedAddress, networkId);
       return {
         type: "shielded",
-        coinPublicKeyHex: Buffer.from(decoded.coinPublicKey.raw).toString("hex"),
-        encryptionPublicKeyHex: Buffer.from(decoded.encryptionPublicKey.raw).toString("hex")
+        coinPublicKeyHex: Buffer.from(decoded.coinPublicKey.data).toString("hex"),
+        encryptionPublicKeyHex: Buffer.from(decoded.encryptionPublicKey.data).toString("hex")
       };
     } catch {
       // fall through
     }
-    const decoded = parsed.decode(DustAddress, networkId);
-    return { type: "dust", publicKeyHex: Buffer.from(decoded.rawAddress).toString("hex") };
+    try {
+      const decoded = parsed.decode(DustAddress, networkId) as unknown as { data: Uint8Array };
+      return { type: "dust", publicKeyHex: Buffer.from(decoded.data).toString("hex") };
+    } catch {
+      throw new Error("Unsupported or invalid address for current network.");
+    }
   }
 
   async transfer(request: TransferRequest) {
     this.assertReady();
     const ttl = new Date(Date.now() + (request.ttlMinutes ?? 30) * 60 * 1000);
-    const txItems = request.items.map((item) => ({
-      type: item.kind,
-      outputs: item.outputs.map((out) => ({
-        amount: BigInt(out.amount),
-        receiverAddress: out.receiverAddress,
-        type: out.tokenType
-      }))
-    }));
+    const networkId = getNetworkId();
+    const txItems: Parameters<InitializedWallet["transferTransaction"]>[0] = request.items.map((item) => {
+      if (item.kind === "shielded") {
+        return {
+          type: "shielded",
+          outputs: item.outputs.map((out, outputIndex) => {
+            let receiverAddress: ShieldedAddress;
+            try {
+              receiverAddress = MidnightBech32m.parse(out.receiverAddress).decode(
+                ShieldedAddress,
+                networkId
+              );
+            } catch {
+              throw new Error(
+                `Invalid shielded receiverAddress at item ${request.items.indexOf(item)}, output ${outputIndex}.`
+              );
+            }
+            return {
+              amount: BigInt(out.amount),
+              receiverAddress,
+              type: out.tokenType
+            };
+          })
+        };
+      }
+      return {
+        type: "unshielded",
+        outputs: item.outputs.map((out, outputIndex) => {
+          let receiverAddress: UnshieldedAddress;
+          try {
+            receiverAddress = MidnightBech32m.parse(out.receiverAddress).decode(
+              UnshieldedAddress,
+              networkId
+            );
+          } catch {
+            throw new Error(
+              `Invalid unshielded receiverAddress at item ${request.items.indexOf(item)}, output ${outputIndex}.`
+            );
+          }
+          return {
+            amount: BigInt(out.amount),
+            receiverAddress,
+            type: out.tokenType
+          };
+        })
+      };
+    });
 
     const recipe = await this.wallet!.transferTransaction(
       txItems,
