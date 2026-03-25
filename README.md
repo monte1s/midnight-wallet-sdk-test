@@ -45,6 +45,14 @@ cp .env.example .env
 npm run dev
 ```
 
+## API Documentation
+
+Once the server is running, you can access the interactive API documentation at:
+
+**http://localhost:3000/api-docs**
+
+This provides a Swagger UI interface where you can explore all available endpoints, view request/response schemas, and test the APIs directly from your browser.
+
 ## API Endpoints
 
 Base path: `/api`
